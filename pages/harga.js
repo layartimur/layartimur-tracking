@@ -26,7 +26,13 @@ export default function Harga() {
               <tr><td>Surabaya - Waingapu</td><td>Rp 6.000 / Kg</td></tr>
               <tr><td>Surabaya - Tambolaka</td><td>Rp 15.000 / Kg</td></tr>
               <tr><td>Surabaya - Waikabubak</td><td>Rp 15.000 / Kg</td></tr>
-              <tr><td>Surabaya - Kefa</td><td>Rp 15.000 / Kg</td></tr>
+              <tr><td>Surabaya - Kefa</td><td>Rp 25.000 / Kg</td></tr>
+              <tr><td>Surabaya - Atambua</td><td>Rp 30.000 / Kg</td></tr>
+              <tr><td>Surabaya - Malaka</td><td>Rp 35.000 / Kg</td></tr>
+              <tr><td>Kupang - Soe</td><td>Rp 10.000 / Kg</td></tr>
+              <tr><td>Kupang - Kefa</td><td>Rp 11.000 / Kg</td></tr>
+              <tr><td>Kupang - Atambua</td><td>Rp 13.000 / Kg</td></tr>
+              <tr><td>Kupang - Malaka</td><td>Rp 15.000 / Kg</td></tr>
             </tbody>
           </table>
         </div>
