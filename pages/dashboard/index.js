@@ -170,7 +170,7 @@ export default function Dashboard() {
 
   const exportExcel = async () => {
     let invQ = supabase.from("invoices").select("total,status,created_at").eq("status", "Paid");
-    let expQ = supabase.from("expenses").select("category,description,amount,created_at");
+    let expQ = supabase.from("expenses").select("category,description,amount,created_at,employees(name)");
 
     if (startDate) {
       invQ = invQ.gte("created_at", `${startDate}T00:00:00`);
@@ -196,7 +196,7 @@ export default function Dashboard() {
     const detailExpenses = expenses.map(e => ({
       'Tanggal Input': new Date(e.created_at).toLocaleDateString('id-ID'),
       'Kategori': e.category,
-      'Keterangan': e.description,
+      'Keterangan': (e.employees?.name ? `[${e.employees.name}] ` : '') + e.description,
       'Jumlah': e.amount
     }));
 

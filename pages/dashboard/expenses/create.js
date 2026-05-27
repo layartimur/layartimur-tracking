@@ -48,7 +48,13 @@ export default function CreateExpense() {
   const loadKasbons = async () => {
     const { data } = await supabase
       .from("expenses")
-      .select("id, description, amount, created_at")
+      .select(`
+        id, 
+        description, 
+        amount, 
+        created_at,
+        employees (name)
+      `)
       .eq("category", "Kasbon")
       .eq("status", "Belum Lunas")
       .order("created_at", { ascending: false });
@@ -164,7 +170,7 @@ export default function CreateExpense() {
       } else {
         inserts = [{
           shipment_id: null,
-          employee_id: expenseType === "gaji" ? form.employee_id : null,
+          employee_id: (expenseType === "gaji" || expenseType === "kasbon") ? (form.employee_id || null) : null,
           description: form.description + (kasbonDeduction > 0 ? ` (Potong Kasbon Rp ${kasbonDeduction.toLocaleString()})` : ""),
           amount: finalAmount,
           category: form.category,
@@ -283,15 +289,17 @@ export default function CreateExpense() {
           </>
         )}
 
-        {/* PILIH KARYAWAN (KHUSUS GAJI - TRIGGER OTOMATISASI) */}
-        {expenseType === "gaji" && (
+        {/* PILIH KARYAWAN (KHUSUS GAJI ATAU KASBON - TRIGGER OTOMATISASI / LINK KASBON) */}
+        {(expenseType === "gaji" || expenseType === "kasbon") && (
           <>
-            <label style={{ fontSize: '14px', fontWeight: 'bold', color: '#2563eb' }}>Pilih Karyawan (Akan Membuat Slip Gaji)</label>
+            <label style={{ fontSize: '14px', fontWeight: 'bold', color: expenseType === "gaji" ? '#2563eb' : '#000' }}>
+              {expenseType === "gaji" ? "Pilih Karyawan (Akan Membuat Slip Gaji)" : "Pilih Karyawan (Untuk Kasbon Staf)"}
+            </label>
             <select
               name="employee_id"
               value={form.employee_id}
               onChange={handleChange}
-              style={{ padding: '10px', borderRadius: '6px', border: '2px solid #2563eb', backgroundColor: '#eff6ff' }}
+              style={{ padding: '10px', borderRadius: '6px', border: expenseType === "gaji" ? '2px solid #2563eb' : '1px solid #cbd5e1', backgroundColor: expenseType === "gaji" ? '#eff6ff' : '#fff' }}
             >
               <option value="">-- Pilih Nama Karyawan --</option>
               {employees.map(emp => (
@@ -320,7 +328,7 @@ export default function CreateExpense() {
                       onChange={() => handleKasbonCheck(k.id)}
                       style={{ marginRight: '8px' }}
                     />
-                    {k.description} (Rp {k.amount.toLocaleString()}) - {new Date(k.created_at).toLocaleDateString()}
+                    {k.employees?.name ? `[${k.employees.name}] ` : ''}{k.description} (Rp {k.amount.toLocaleString()}) - {new Date(k.created_at).toLocaleDateString()}
                   </label>
                 </div>
               ))}

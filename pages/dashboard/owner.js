@@ -161,7 +161,7 @@ let invoiceQuery = supabase
 
 let expenseQuery = supabase
 .from("expenses")
-.select("id,amount,category,description,shipment_id,created_at,attachment_url")
+.select("id,amount,category,description,shipment_id,created_at,attachment_url,employees(name)")
 .order("created_at", { ascending: false });
 
 if(fromDate){
@@ -604,7 +604,7 @@ color:"white"
               <tr key={exp.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
                 <td style={{ padding: "12px" }}>{new Date(exp.created_at).toLocaleDateString("id-ID")}</td>
                 <td style={{ padding: "12px" }}>{exp.category}</td>
-                <td style={{ padding: "12px" }}>{exp.description}</td>
+                <td style={{ padding: "12px" }}>{exp.employees?.name ? `[${exp.employees.name}] ` : ''}{exp.description}</td>
                 <td style={{ padding: "12px", fontWeight: "bold" }}>Rp {Number(exp.amount).toLocaleString("id-ID")}</td>
                 <td style={{ padding: "12px" }}>
                   {exp.attachment_url ? (
