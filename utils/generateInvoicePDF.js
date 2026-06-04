@@ -72,7 +72,7 @@ doc.setFontSize(10);
 
 doc.text("Jl. Teluk Bitung No.56 Perak Utara",50,26);
 doc.text("Kec. Pabean Cantikan",50,31);
-doc.text("Surabaya - Jawa Timur - 50612",50,36);
+doc.text("Surabaya - Jawa Timur - 60165",50,36);
 doc.text("Email : layartimur37@gmail.com",50,41);
 doc.text("No. Telpon : 0859 7783 3502",50,46);
 
