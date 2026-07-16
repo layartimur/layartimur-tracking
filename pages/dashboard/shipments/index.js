@@ -274,7 +274,14 @@ export default function Shipments() {
             return (
               <tr key={s.id}>
                 <td>{s.tracking_number}</td>
-                <td>{s.customer_name}</td>
+                <td>
+                  {s.customer_name}
+                  {s.recipient_name && (
+                    <span style={{ display: "block", fontSize: "0.85em", color: "#a1a1aa" }}>
+                      Toko: {s.recipient_name}
+                    </span>
+                  )}
+                </td>
                 <td>{s.status}</td>
                 <td>{s.sj_number || "-"}</td>
                 <td>Rp {income.toLocaleString("id-ID")}</td>

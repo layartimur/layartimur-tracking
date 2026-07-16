@@ -344,7 +344,14 @@ export default function Invoices() {
             {data.map(item => (
               <tr key={item.id}>
                 <td>{item.shipments?.tracking_number}</td>
-                <td>{item.shipments?.customer_name}</td>
+                <td>
+                  {item.shipments?.customer_name}
+                  {item.shipments?.recipient_name && (
+                    <span style={{ display: "block", fontSize: "0.85em", color: "#a1a1aa" }}>
+                      Toko: {item.shipments.recipient_name}
+                    </span>
+                  )}
+                </td>
                 <td style={{ fontWeight: "bold" }}>
                   {formatRupiah(item.total)}
                 </td>
