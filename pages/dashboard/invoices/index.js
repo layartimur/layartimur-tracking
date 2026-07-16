@@ -30,7 +30,8 @@ export default function Invoices() {
           phone,
           address,
           sj_number,
-          weight
+          weight,
+          recipient_name
         )
       `)
       .order("created_at", { ascending: false });
@@ -255,9 +256,14 @@ export default function Invoices() {
         grandTotal += subtotal + ins;
         insuranceTotal += ins;
 
+        const itemName = item.name || "-";
+        const descText = shipment.recipient_name 
+          ? `${itemName} ${shipment.recipient_name}`
+          : itemName;
+
         doc.rect(margin, y, pageWidth - margin * 2, 10);
 
-        doc.text(item.name || "-", margin + 5, y + 7);
+        doc.text(descText, margin + 5, y + 7);
         doc.text(String(berat), margin + 80, y + 7);
         doc.text(`Rp ${hargaPerKg.toLocaleString()}`, margin + 100, y + 7);
         doc.text(

@@ -13,6 +13,7 @@ export default function CreateShipment() {
 
   const [vehicles, setVehicles] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [tokoPenerima, setTokoPenerima] = useState([]);
   const [customerType,setCustomerType] = useState("langganan_pt");
   const [loading, setLoading] = useState(false);
 
@@ -22,8 +23,13 @@ export default function CreateShipment() {
     phone: "",
     address: "",
     vehicle_id: "",
-    weight: ""
+    weight: "",
+    recipient_name: "",
+    recipient_phone: "",
+    recipient_address: ""
   });
+
+  const [isDifferentAddress, setIsDifferentAddress] = useState(false);
 
   const [items, setItems] = useState([
     { 
@@ -40,7 +46,20 @@ export default function CreateShipment() {
   useEffect(() => {
     loadVehicles();
     loadCustomers();
+    loadTokoPenerima();
   }, []);
+
+  const loadTokoPenerima = async () => {
+    const { data, error } = await supabase
+      .from("toko_penerima")
+      .select("*")
+      .order("nama_toko");
+
+    console.log("Data Toko Penerima:", data);
+    if (error) console.error("Error load toko:", error);
+
+    setTokoPenerima(data || []);
+  };
 
   const loadVehicles = async () => {
     const { data } = await supabase
@@ -90,6 +109,27 @@ export default function CreateShipment() {
       });
     }
 
+  };
+
+  const handleRecipientSelect = (e) => {
+    const selected = e.target.value;
+    const toko = tokoPenerima.find(t => t.nama_toko === selected);
+
+    if (toko) {
+      setForm({
+        ...form,
+        recipient_name: toko.nama_toko,
+        recipient_phone: toko.phone || "",
+        recipient_address: toko.address || ""
+      });
+    } else {
+      setForm({
+        ...form,
+        recipient_name: "",
+        recipient_phone: "",
+        recipient_address: ""
+      });
+    }
   };
 
   const handleItemChange = (index, field, value) => {
@@ -174,6 +214,9 @@ export default function CreateShipment() {
         customer_name: form.customer_name,
         phone: form.phone,
         address: form.address,
+        recipient_name: isDifferentAddress ? form.recipient_name : null,
+        recipient_phone: isDifferentAddress ? form.recipient_phone : null,
+        recipient_address: isDifferentAddress ? form.recipient_address : null,
         vehicle_id: form.vehicle_id || null,
         weight: Number(form.weight),
         status: "Diproses"
@@ -295,6 +338,52 @@ export default function CreateShipment() {
           value={form.address}
           onChange={handleChange}
         />
+
+        <div style={{ marginTop: 20, marginBottom: 20 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontWeight: "bold" }}>
+            <input 
+              type="checkbox" 
+              checked={isDifferentAddress}
+              onChange={(e) => setIsDifferentAddress(e.target.checked)}
+              style={{ width: "20px", height: "20px" }}
+            />
+            Kirim ke alamat berbeda? (Dropship / Cabang)
+          </label>
+        </div>
+
+        {isDifferentAddress && (
+          <div style={{ padding: 15, border: "1px dashed #ccc", marginBottom: 20, borderRadius: 8 }}>
+            <h4 style={{ marginTop: 0 }}>Data Penerima (Tampil di Surat Jalan)</h4>
+            
+            <select onChange={handleRecipientSelect} style={{ marginBottom: 10 }}>
+              <option value="">-- Pilih Toko Langganan Oase --</option>
+              {tokoPenerima.map((c, i) => (
+                <option key={i} value={c.nama_toko}>
+                  {c.nama_toko}
+                </option>
+              ))}
+            </select>
+
+            <input
+              name="recipient_name"
+              placeholder="Nama Penerima (contoh: Seven Cell Atambua)"
+              value={form.recipient_name}
+              onChange={handleChange}
+            />
+            <input
+              name="recipient_phone"
+              placeholder="No HP Penerima"
+              value={form.recipient_phone}
+              onChange={handleChange}
+            />
+            <input
+              name="recipient_address"
+              placeholder="Alamat Penerima"
+              value={form.recipient_address}
+              onChange={handleChange}
+            />
+          </div>
+        )}
 
         <input
           name="weight"

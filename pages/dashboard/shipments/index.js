@@ -155,10 +155,14 @@ export default function Shipments() {
       doc.setFont("helvetica", "bold");
       doc.text("KEPADA YTH:", margin, 65);
 
+      const kepadaName = shipment.recipient_name || shipment.customer_name || "-";
+      const kepadaAddress = shipment.recipient_address || shipment.address || "-";
+      const kepadaPhone = shipment.recipient_phone || shipment.phone || "-";
+
       doc.setFont("helvetica", "normal");
-      doc.text(shipment.customer_name || "-", margin, 72);
-      doc.text(`Alamat : ${shipment.address || "-"}`, margin, 78);
-      doc.text(`Telp : ${shipment.phone || "-"}`, margin, 84);
+      doc.text(kepadaName, margin, 72);
+      doc.text(`Alamat : ${kepadaAddress}`, margin, 78);
+      doc.text(`Telp : ${kepadaPhone}`, margin, 84);
 
       let y = 95;
 
