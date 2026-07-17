@@ -186,6 +186,14 @@ y += 10;
 
 });
 
+/* ================= PPH 2.5% untuk PT Oase ================= */
+
+const isPTOase = (shipment.customer_name || "").toLowerCase().includes("oase");
+if (isPTOase) {
+  grandTotal = Math.round(grandTotal * 1.025);
+  subtotalTotal = Math.round(subtotalTotal * 1.025);
+}
+
 /* ================= TOTAL ================= */
 
 let totalY = y + 5;

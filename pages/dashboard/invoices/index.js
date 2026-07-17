@@ -281,6 +281,12 @@ export default function Invoices() {
 
       y += 10;
 
+      // PPh 2.5% untuk PT Oase (sudah termasuk dalam tagihan, tidak ditampilkan terpisah)
+      const isPTOase = (shipment.customer_name || "").toLowerCase().includes("oase");
+      if (isPTOase) {
+        grandTotal = Math.round(grandTotal * 1.025);
+      }
+
       doc.setFont("helvetica", "bold");
       doc.text(
         `Total Asuransi : Rp ${insuranceTotal.toLocaleString()}`,
