@@ -235,14 +235,25 @@ doc.text("Pembayaran ditujukan kepada:",margin,paymentY);
 
 doc.setFont("helvetica","normal");
 
-doc.text("Bank",margin,paymentY+7);
-doc.text(": BCA",margin+30,paymentY+7);
+if (isPTOase) {
+  doc.text("Bank",   margin, paymentY+7);
+  doc.text(": BCA",  margin+30, paymentY+7);
 
-doc.text("A.n",margin,paymentY+14);
-doc.text(": Maria Goreti Nango",margin+30,paymentY+14);
+  doc.text("A.n",   margin, paymentY+14);
+  doc.text(": Albertus Penti", margin+30, paymentY+14);
 
-doc.text("No.Rek",margin,paymentY+21);
-doc.text(": 3141742343",margin+30,paymentY+21);
+  doc.text("No.Rek",   margin, paymentY+21);
+  doc.text(": 7265258123", margin+30, paymentY+21);
+} else {
+  doc.text("Bank",   margin, paymentY+7);
+  doc.text(": BCA",  margin+30, paymentY+7);
+
+  doc.text("A.n",   margin, paymentY+14);
+  doc.text(": Maria Goreti Nango", margin+30, paymentY+14);
+
+  doc.text("No.Rek",   margin, paymentY+21);
+  doc.text(": 3141742343", margin+30, paymentY+21);
+}
 
 /* ================= SIGNATURE ================= */
 
