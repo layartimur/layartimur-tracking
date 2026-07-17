@@ -161,10 +161,13 @@ export default function Shipments() {
 
       doc.setFont("helvetica", "normal");
       doc.text(kepadaName, margin, 72);
-      doc.text(`Alamat : ${kepadaAddress}`, margin, 78);
-      doc.text(`Telp : ${kepadaPhone}`, margin, 84);
+      const addressText = `Alamat : ${kepadaAddress}`;
+      const addressLines = doc.splitTextToSize(addressText, pageWidth - margin * 2);
+      doc.text(addressLines, margin, 78);
+      const nextY = 78 + (addressLines.length * 5);
+      doc.text(`Telp : ${kepadaPhone}`, margin, nextY);
 
-      let y = 95;
+      let y = Math.max(95, nextY + 11);
 
       doc.setFillColor(230, 230, 230);
       doc.rect(margin, y, pageWidth - margin * 2, 10, "F");

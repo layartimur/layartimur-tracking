@@ -228,10 +228,13 @@ export default function Invoices() {
 
       doc.setFont("helvetica", "normal");
       doc.text(shipment.customer_name || "-", margin, 72);
-      doc.text(`Alamat : ${shipment.address || "-"}`, margin, 78);
-      doc.text(`Telp : ${shipment.phone || "-"}`, margin, 84);
+      const addressText = `Alamat : ${shipment.address || "-"}`;
+      const addressLines = doc.splitTextToSize(addressText, pageWidth - margin * 2);
+      doc.text(addressLines, margin, 78);
+      const nextY = 78 + (addressLines.length * 5);
+      doc.text(`Telp : ${shipment.phone || "-"}`, margin, nextY);
 
-      let y = 95;
+      let y = Math.max(95, nextY + 11);
       let grandTotal = 0;
       let insuranceTotal = 0;
 

@@ -117,12 +117,15 @@ doc.text("KEPADA YTH.",margin,65);
 doc.setFont("helvetica","normal");
 
 doc.text(shipment.customer_name || "-",margin,72);
-doc.text(`Alamat : ${shipment.address || "-"}`,margin,78);
-doc.text(`Telp : ${shipment.phone || "-"}`,margin,84);
+const addressText = `Alamat : ${shipment.address || "-"}`;
+const addressLines = doc.splitTextToSize(addressText, pageWidth - margin * 2);
+doc.text(addressLines, margin, 78);
+const nextY = 78 + (addressLines.length * 5);
+doc.text(`Telp : ${shipment.phone || "-"}`, margin, nextY);
 
 /* ================= TABLE ================= */
 
-let y = 95;
+let y = Math.max(95, nextY + 11);
 
 doc.setFillColor(230,230,230);
 doc.rect(margin,y,pageWidth-margin*2,10,"F");
