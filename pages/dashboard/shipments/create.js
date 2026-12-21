@@ -7,6 +7,14 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
+const roundRupiah = (value) => Math.round(Number(value) || 0);
+
+const formatRupiahNumber = (value) =>
+  roundRupiah(value).toLocaleString("id-ID", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+
 export default function CreateShipment() {
 
   const router = useRouter();
@@ -14,7 +22,7 @@ export default function CreateShipment() {
   const [vehicles, setVehicles] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [tokoPenerima, setTokoPenerima] = useState([]);
-  const [customerType,setCustomerType] = useState("langganan_pt");
+  const [customerType, setCustomerType] = useState("langganan_pt");
   const [loading, setLoading] = useState(false);
 
   const [form, setForm] = useState({
@@ -95,14 +103,14 @@ export default function CreateShipment() {
 
     const customer = customers.find(c => c.nama_pt === selected);
 
-    if(customer){
+    if (customer) {
       setForm({
         ...form,
         customer_name: customer.nama_pt,
         phone: customer.phone || "",
         address: customer.address || ""
       });
-    }else{
+    } else {
       setForm({
         ...form,
         customer_name: selected
@@ -189,7 +197,7 @@ export default function CreateShipment() {
 
     });
 
-    return total;
+    return roundRupiah(total);
 
   };
 
@@ -207,6 +215,9 @@ export default function CreateShipment() {
 
     setLoading(true);
 
+    const roundedWeight = roundRupiah(form.weight);
+    const roundedTotal = calculateTotal();
+
     const { data: shipment, error } = await supabase
       .from("shipments")
       .insert([{
@@ -218,7 +229,12 @@ export default function CreateShipment() {
         recipient_phone: isDifferentAddress ? form.recipient_phone : null,
         recipient_address: isDifferentAddress ? form.recipient_address : null,
         vehicle_id: form.vehicle_id || null,
-        weight: Number(form.weight),
+        weight: roundedWeight,
+        price: roundedTotal,
+        cost: roundedTotal,
+        item_value: roundRupiah(
+          items.reduce((sum, item) => sum + (Number(item.nominal) || 0), 0)
+        ),
         status: "Diproses"
       }])
       .select()
@@ -233,10 +249,10 @@ export default function CreateShipment() {
     const itemsToInsert = items.map(item => ({
       shipment_id: shipment.id,
       name: item.name || "-",
-      qty: Number(item.qty) || 0,
+      qty: roundRupiah(item.qty),
       unit: item.unit || "-",
-      price: Number(item.price) || 0,
-      item_value: Number(item.nominal) || 0,
+      price: roundRupiah(item.price),
+      item_value: roundRupiah(item.nominal),
       insurance: item.insurance || false,
       keterangan: item.keterangan || ""
     }));
@@ -254,7 +270,7 @@ export default function CreateShipment() {
 
     await supabase.from("invoices").insert([{
       shipment_id: shipment.id,
-      total: calculateTotal(),
+      total: roundedTotal,
       status: "Unpaid"
     }]);
 
@@ -280,7 +296,7 @@ export default function CreateShipment() {
 
         <select
           value={customerType}
-          onChange={(e)=>setCustomerType(e.target.value)}
+          onChange={(e) => setCustomerType(e.target.value)}
         >
 
           <option value="langganan_pt">Customer Langganan (PT)</option>
@@ -307,7 +323,7 @@ export default function CreateShipment() {
                   ? c.nama_pt.toUpperCase().includes("PT") 
                   : !c.nama_pt.toUpperCase().includes("PT")
               )
-              .map((c,i)=>(
+              .map((c, i) => (
               <option key={i} value={c.nama_pt}>
                 {c.nama_pt}
               </option>
@@ -409,55 +425,55 @@ export default function CreateShipment() {
 
         <h3>Items</h3>
 
-        {items.map((item,index)=>(
+        {items.map((item, index) => (
 
           <div key={index}>
 
             <input
               placeholder="Nama Barang"
-              onChange={(e)=>handleItemChange(index,"name",e.target.value)}
+              onChange={(e) => handleItemChange(index, "name", e.target.value)}
             />
 
             <input
               type="number"
               placeholder="Jumlah Unit"
-              onChange={(e)=>handleItemChange(index,"qty",e.target.value)}
+              onChange={(e) => handleItemChange(index, "qty", e.target.value)}
             />
 
             <input
               placeholder="Satuan"
-              onChange={(e)=>handleItemChange(index,"unit",e.target.value)}
+              onChange={(e) => handleItemChange(index, "unit", e.target.value)}
             />
 
             <input
               placeholder="Keterangan (contoh: 11 koli / 2 dos)"
-              onChange={(e)=>handleItemChange(index,"keterangan",e.target.value)}
+              onChange={(e) => handleItemChange(index, "keterangan", e.target.value)}
             />
 
             <input
               type="number"
               placeholder="Harga / Kg"
-              onChange={(e)=>handleItemChange(index,"price",e.target.value)}
+              onChange={(e) => handleItemChange(index, "price", e.target.value)}
             />
 
             <input
               type="number"
               placeholder="Nominal Barang"
-              onChange={(e)=>handleItemChange(index,"nominal",e.target.value)}
+              onChange={(e) => handleItemChange(index, "nominal", e.target.value)}
             />
 
             <label>
 
               <input
                 type="checkbox"
-                onChange={(e)=>handleItemChange(index,"insurance",e.target.checked)}
+                onChange={(e) => handleItemChange(index, "insurance", e.target.checked)}
               />
 
               Asuransi 0.2%
 
             </label>
 
-            <button onClick={()=>removeItem(index)}>
+            <button onClick={() => removeItem(index)}>
               Hapus
             </button>
 
@@ -469,7 +485,7 @@ export default function CreateShipment() {
           + Tambah Item
         </button>
 
-        <h3>Total: Rp {calculateTotal().toLocaleString()}</h3>
+        <h3>Total: Rp {formatRupiahNumber(calculateTotal())}</h3>
 
         <button
           onClick={handleSubmit}
