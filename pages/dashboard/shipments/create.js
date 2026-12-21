@@ -38,6 +38,9 @@ export default function CreateShipment() {
   });
 
   const [isDifferentAddress, setIsDifferentAddress] = useState(false);
+  const [recipientMode, setRecipientMode] = useState("toko"); // "toko" | "manual"
+  const [selectedToko, setSelectedToko] = useState("");
+  const [saveNewToko, setSaveNewToko] = useState(false);
 
   const [items, setItems] = useState([
     { 
@@ -121,22 +124,36 @@ export default function CreateShipment() {
 
   const handleRecipientSelect = (e) => {
     const selected = e.target.value;
-    const toko = tokoPenerima.find(t => t.nama_toko === selected);
+    setSelectedToko(selected);
 
-    if (toko) {
-      setForm({
-        ...form,
-        recipient_name: toko.nama_toko,
-        recipient_phone: toko.phone || "",
-        recipient_address: toko.address || ""
-      });
-    } else {
-      setForm({
-        ...form,
+    if (selected === "__manual__") {
+      setRecipientMode("manual");
+      setForm((prev) => ({
+        ...prev,
         recipient_name: "",
         recipient_phone: "",
         recipient_address: ""
-      });
+      }));
+      return;
+    }
+
+    setRecipientMode("toko");
+    const toko = tokoPenerima.find(t => t.nama_toko === selected);
+
+    if (toko) {
+      setForm((prev) => ({
+        ...prev,
+        recipient_name: toko.nama_toko,
+        recipient_phone: toko.phone || "",
+        recipient_address: toko.address || ""
+      }));
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        recipient_name: "",
+        recipient_phone: "",
+        recipient_address: ""
+      }));
     }
   };
 
@@ -214,6 +231,25 @@ export default function CreateShipment() {
     }
 
     setLoading(true);
+
+    if (isDifferentAddress && recipientMode === "manual" && saveNewToko && form.recipient_name.trim()) {
+      const namaBaru = form.recipient_name.trim();
+      const sudahAda = tokoPenerima.some(
+        (t) => (t.nama_toko || "").toLowerCase() === namaBaru.toLowerCase()
+      );
+      if (!sudahAda) {
+        const { error: tokoError } = await supabase
+          .from("toko_penerima")
+          .insert([{
+            nama_toko: namaBaru,
+            phone: form.recipient_phone || "",
+            address: form.recipient_address || ""
+          }]);
+        if (tokoError) {
+          console.error("SAVE TOKO ERROR:", tokoError);
+        }
+      }
+    }
 
     const roundedWeight = roundRupiah(form.weight);
     const roundedTotal = calculateTotal();
@@ -360,7 +396,15 @@ export default function CreateShipment() {
             <input 
               type="checkbox" 
               checked={isDifferentAddress}
-              onChange={(e) => setIsDifferentAddress(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setIsDifferentAddress(checked);
+                if (!checked) {
+                  setRecipientMode("toko");
+                  setSelectedToko("");
+                  setSaveNewToko(false);
+                }
+              }}
               style={{ width: "20px", height: "20px" }}
             />
             Kirim ke alamat berbeda? (Dropship / Cabang)
@@ -370,15 +414,44 @@ export default function CreateShipment() {
         {isDifferentAddress && (
           <div style={{ padding: 15, border: "1px dashed #ccc", marginBottom: 20, borderRadius: 8 }}>
             <h4 style={{ marginTop: 0 }}>Data Penerima (Tampil di Surat Jalan)</h4>
-            
-            <select onChange={handleRecipientSelect} style={{ marginBottom: 10 }}>
-              <option value="">-- Pilih Toko Langganan Oase --</option>
-              {tokoPenerima.map((c, i) => (
-                <option key={i} value={c.nama_toko}>
-                  {c.nama_toko}
-                </option>
-              ))}
-            </select>
+
+            <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+              <select
+                value={selectedToko}
+                onChange={handleRecipientSelect}
+                style={{ flex: 1, minWidth: 220 }}
+              >
+                <option value="">-- Pilih Toko Langganan Oase --</option>
+                <option value="__manual__">+ Input Manual (Tidak ada di daftar)</option>
+                {tokoPenerima.map((c, i) => (
+                  <option key={i} value={c.nama_toko}>
+                    {c.nama_toko}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setRecipientMode("manual");
+                  setSelectedToko("__manual__");
+                  setForm((prev) => ({
+                    ...prev,
+                    recipient_name: "",
+                    recipient_phone: "",
+                    recipient_address: ""
+                  }));
+                }}
+              >
+                Input Manual
+              </button>
+            </div>
+
+            {recipientMode === "manual" && (
+              <div style={{ fontSize: 12, marginBottom: 8, opacity: 0.85 }}>
+                Mode Input Manual aktif — isi nama, no HP, dan alamat penerima di bawah.
+              </div>
+            )}
 
             <input
               name="recipient_name"
@@ -398,6 +471,17 @@ export default function CreateShipment() {
               value={form.recipient_address}
               onChange={handleChange}
             />
+
+            {recipientMode === "manual" && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={saveNewToko}
+                  onChange={(e) => setSaveNewToko(e.target.checked)}
+                />
+                Simpan toko ini ke daftar Toko Langganan Oase
+              </label>
+            )}
           </div>
         )}
 
