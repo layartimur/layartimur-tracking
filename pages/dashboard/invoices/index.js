@@ -9,6 +9,8 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
+const roundRupiah = (angka) => Math.round(Number(angka) || 0);
+
 export default function Invoices() {
   const [data, setData] = useState([]);
   const [loadingId, setLoadingId] = useState(null);
@@ -58,9 +60,7 @@ export default function Invoices() {
   // 🔥 KIRIM EMAIL INVOICE
   // =========================
   const kirimInvoice = async (shipmentId) => {
-
     try {
-
       setEmailLoading(shipmentId);
 
       const res = await fetch("/api/send-invoice", {
@@ -82,18 +82,22 @@ export default function Invoices() {
       }
 
       setEmailLoading(null);
-
     } catch (err) {
       console.error(err);
       alert("Terjadi kesalahan saat kirim email");
       setEmailLoading(null);
     }
-
   };
 
   const formatRupiah = (angka) => {
-    const number = Number(angka) || 0;
-    return "Rp " + number.toLocaleString("id-ID");
+    const number = roundRupiah(angka);
+    return (
+      "Rp " +
+      number.toLocaleString("id-ID", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      })
+    );
   };
 
   const formatDateShort = (dateString) => {
@@ -111,10 +115,10 @@ export default function Invoices() {
       return;
     }
 
-    const exportData = data.map(item => ({
+    const exportData = data.map((item) => ({
       Tracking: item.shipments?.tracking_number || "-",
       Customer: item.shipments?.customer_name || "-",
-      "Total Tagihan": item.total || 0,
+      "Total Tagihan": roundRupiah(item.total),
       Status: item.status || "-",
       "Tanggal Invoice": item.invoice_date
         ? new Date(item.invoice_date).toLocaleDateString("id-ID")
@@ -143,8 +147,7 @@ export default function Invoices() {
       let invoiceNumber = invoice.invoice_number;
 
       if (!invoiceNumber) {
-        const { data, error } =
-          await supabase.rpc("generate_invoice_number");
+        const { data, error } = await supabase.rpc("generate_invoice_number");
 
         if (!error && data) {
           await supabase
@@ -172,13 +175,14 @@ export default function Invoices() {
 
       try {
         const logoBase64 = await fetch("/logosj.png")
-          .then(res => res.blob())
-          .then(blob =>
-            new Promise(resolve => {
-              const reader = new FileReader();
-              reader.onloadend = () => resolve(reader.result);
-              reader.readAsDataURL(blob);
-            })
+          .then((res) => res.blob())
+          .then(
+            (blob) =>
+              new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.readAsDataURL(blob);
+              })
           );
 
         doc.addImage(logoBase64, "PNG", margin, 15, 30, 30);
@@ -231,7 +235,7 @@ export default function Invoices() {
       const addressText = `Alamat : ${shipment.address || "-"}`;
       const addressLines = doc.splitTextToSize(addressText, pageWidth - margin * 2);
       doc.text(addressLines, margin, 78);
-      const nextY = 78 + (addressLines.length * 5);
+      const nextY = 78 + addressLines.length * 5;
       doc.text(`Telp : ${shipment.phone || "-"}`, margin, nextY);
 
       let y = Math.max(95, nextY + 11);
@@ -251,8 +255,8 @@ export default function Invoices() {
       doc.setFont("helvetica", "normal");
 
       (items || []).forEach((item) => {
-        const hargaPerKg = Number(item.price) || 0;
-        const subtotal = berat * hargaPerKg;
+        const hargaPerKg = roundRupiah(item.price);
+        const subtotal = roundRupiah(berat * hargaPerKg);
         const nominal = Number(item.item_value || item.nominal) || 0;
         const ins = item.insurance ? nominal * 0.002 : 0;
 
@@ -260,7 +264,7 @@ export default function Invoices() {
         insuranceTotal += ins;
 
         const itemName = item.name || "-";
-        const descText = shipment.recipient_name 
+        const descText = shipment.recipient_name
           ? `${itemName} ${shipment.recipient_name}`
           : itemName;
 
@@ -268,13 +272,10 @@ export default function Invoices() {
 
         doc.text(descText, margin + 5, y + 7);
         doc.text(String(berat), margin + 80, y + 7);
-        doc.text(`Rp ${hargaPerKg.toLocaleString()}`, margin + 100, y + 7);
-        doc.text(
-          `Rp ${subtotal.toLocaleString()}`,
-          pageWidth - margin,
-          y + 7,
-          { align: "right" }
-        );
+        doc.text(formatRupiah(hargaPerKg), margin + 100, y + 7);
+        doc.text(formatRupiah(subtotal), pageWidth - margin, y + 7, {
+          align: "right"
+        });
 
         y += 10;
       });
@@ -282,14 +283,19 @@ export default function Invoices() {
       y += 10;
 
       // PPh 2.5% untuk PT Oase (sudah termasuk dalam tagihan, tidak ditampilkan terpisah)
-      const isPTOase = (shipment.customer_name || "").toLowerCase().includes("oase");
+      const isPTOase = (shipment.customer_name || "")
+        .toLowerCase()
+        .includes("oase");
       if (isPTOase) {
-        grandTotal = Math.round(grandTotal * 1.025);
+        grandTotal = grandTotal * 1.025;
       }
+
+      grandTotal = roundRupiah(grandTotal);
+      insuranceTotal = roundRupiah(insuranceTotal);
 
       doc.setFont("helvetica", "bold");
       doc.text(
-        `Total Asuransi : Rp ${insuranceTotal.toLocaleString()}`,
+        `Total Asuransi : ${formatRupiah(insuranceTotal)}`,
         pageWidth - margin,
         y,
         { align: "right" }
@@ -298,7 +304,7 @@ export default function Invoices() {
       y += 7;
 
       doc.text(
-        `GRAND TOTAL : Rp ${grandTotal.toLocaleString()}`,
+        `GRAND TOTAL : ${formatRupiah(grandTotal)}`,
         pageWidth - margin,
         y,
         { align: "right" }
@@ -311,7 +317,6 @@ export default function Invoices() {
       const fileName = `INVOICE-${sjClean}.pdf`;
 
       doc.save(fileName);
-
     } catch (err) {
       console.error("INVOICE PDF ERROR:", err);
       alert("Terjadi kesalahan saat membuat invoice");
@@ -350,13 +355,19 @@ export default function Invoices() {
             </tr>
           </thead>
           <tbody>
-            {data.map(item => (
+            {data.map((item) => (
               <tr key={item.id}>
                 <td>{item.shipments?.tracking_number}</td>
                 <td>
                   {item.shipments?.customer_name}
                   {item.shipments?.recipient_name && (
-                    <span style={{ display: "block", fontSize: "0.85em", color: "#a1a1aa" }}>
+                    <span
+                      style={{
+                        display: "block",
+                        fontSize: "0.85em",
+                        color: "#a1a1aa"
+                      }}
+                    >
                       Toko: {item.shipments.recipient_name}
                     </span>
                   )}
@@ -367,15 +378,13 @@ export default function Invoices() {
                 <td>{item.status}</td>
 
                 <td>
-<a
-href={`/api/invoice-pdf?shipment=${item.shipments?.id}`}
-target="_blank"
->
-<button>
-Download
-</button>
-</a>
-</td>
+                  <a
+                    href={`/api/invoice-pdf?shipment=${item.shipments?.id}`}
+                    target="_blank"
+                  >
+                    <button>Download</button>
+                  </a>
+                </td>
                 <td>
                   <button
                     onClick={() => kirimInvoice(item.shipments?.id)}
@@ -393,9 +402,7 @@ Download
                       onClick={() => markAsPaid(item.id)}
                       disabled={loadingId === item.id}
                     >
-                      {loadingId === item.id
-                        ? "Processing..."
-                        : "Mark as Paid"}
+                      {loadingId === item.id ? "Processing..." : "Mark as Paid"}
                     </button>
                   )}
                 </td>
