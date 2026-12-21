@@ -85,7 +85,15 @@ export default function Tracking() {
   };
 
   return (
-    <div className="heroPremium">
+    <div
+      className="heroPremium"
+      style={{
+        backgroundImage: "url('/latim-natal.jpeg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }}
+    >
 
       <div className="heroCardPremium show">
 
