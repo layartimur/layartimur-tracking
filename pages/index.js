@@ -169,7 +169,7 @@ export default function Home() {
           style={{ cursor: "pointer" }}
         >
           <img
-            src="/chat-timo-natal.png"
+            src="/chat-timo-natal.jpeg"
             alt="Chat Timo"
             style={{
               width: 120,
