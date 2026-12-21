@@ -2,6 +2,77 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { supabase } from "../../../utils/supabaseClient";
 
+const roundRupiah = (value) => Math.round(Number(value) || 0);
+
+async function compressImageToMaxKB(
+  file,
+  { maxBytes = 500 * 1024, startMaxWidth = 1600, minQuality = 0.55 } = {}
+) {
+  if (!file || !file.type || !file.type.startsWith("image/")) {
+    return file;
+  }
+
+  if (file.size <= maxBytes) {
+    return file;
+  }
+
+  const imageBitmap = await createImageBitmap(file);
+  const longestSide = Math.max(imageBitmap.width, imageBitmap.height);
+  const widths = [startMaxWidth, 1280, 1024].filter(
+    (w, idx, arr) => w <= longestSide && arr.indexOf(w) === idx
+  );
+  if (widths.length === 0) widths.push(longestSide);
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const baseName = file.name.replace(/\.[^/.]+$/, "");
+
+  let bestBlob = null;
+
+  try {
+    for (const maxDim of widths) {
+      const scale = Math.min(1, maxDim / longestSide);
+      canvas.width = Math.max(1, Math.round(imageBitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(imageBitmap.height * scale));
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(imageBitmap, 0, 0, canvas.width, canvas.height);
+
+      let quality = 0.82;
+      while (quality >= minQuality) {
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", quality)
+        );
+
+        if (blob) {
+          if (!bestBlob || blob.size < bestBlob.size) {
+            bestBlob = blob;
+          }
+          if (blob.size <= maxBytes) {
+            return new File([blob], `${baseName}.jpg`, {
+              type: "image/jpeg",
+              lastModified: Date.now(),
+            });
+          }
+        }
+
+        quality = Number((quality - 0.08).toFixed(2));
+      }
+    }
+  } finally {
+    imageBitmap.close();
+  }
+
+  if (bestBlob && bestBlob.size < file.size) {
+    return new File([bestBlob], `${baseName}.jpg`, {
+      type: "image/jpeg",
+      lastModified: Date.now(),
+    });
+  }
+
+  return file;
+}
+
 export default function CreateExpense() {
   const router = useRouter();
   const [shipments, setShipments] = useState([]);
@@ -11,6 +82,7 @@ export default function CreateExpense() {
   const [selectedKasbons, setSelectedKasbons] = useState([]);
   const [loading, setLoading] = useState(false);
   const [file, setFile] = useState(null);
+  const [compressInfo, setCompressInfo] = useState("");
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().split('T')[0]);
   
   // JENIS PENGELUARAN
@@ -84,9 +156,34 @@ export default function CreateExpense() {
     }
   };
 
-  const handleFileChange = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+  const handleFileChange = async (e) => {
+    const selectedFile = e.target.files && e.target.files[0];
+    if (!selectedFile) {
+      setFile(null);
+      setCompressInfo("");
+      return;
+    }
+
+    if (selectedFile.type && selectedFile.type.startsWith("image/")) {
+      setCompressInfo("Mengompres gambar...");
+      try {
+        const compressed = await compressImageToMaxKB(selectedFile, {
+          maxBytes: 500 * 1024,
+          startMaxWidth: 1600,
+          minQuality: 0.55,
+        });
+        setFile(compressed);
+        const origKB = Math.round(selectedFile.size / 1024);
+        const newKB = Math.round(compressed.size / 1024);
+        setCompressInfo(`Terkompres: ${origKB} KB → ${newKB} KB`);
+      } catch (err) {
+        console.error("Gagal kompres gambar:", err);
+        setFile(selectedFile);
+        setCompressInfo("Gagal kompres otomatis, pakai file asli");
+      }
+    } else {
+      setFile(selectedFile);
+      setCompressInfo(`File: ${selectedFile.name}`);
     }
   };
 
@@ -112,16 +209,25 @@ export default function CreateExpense() {
     setLoading(true);
 
     try {
-      // 0. Upload file (jika ada)
+      // 0. Upload file (jika ada, sudah dikompres bila gambar)
       let attachmentUrl = null;
       if (file) {
-        const fileExt = file.name.split('.').pop();
+        const uploadFile = file.type && file.type.startsWith("image/")
+          ? await compressImageToMaxKB(file, {
+              maxBytes: 500 * 1024,
+              startMaxWidth: 1600,
+              minQuality: 0.55,
+            })
+          : file;
+
+        const fileExt = (uploadFile.name.split('.').pop() || "jpg").toLowerCase();
         const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 10)}.${fileExt}`;
         const filePath = `${fileName}`;
 
         const { error: uploadError } = await supabase.storage
           .from('attachments')
-          .upload(filePath, file, {
+          .upload(filePath, uploadFile, {
+            contentType: uploadFile.type || undefined,
             cacheControl: '3600',
             upsert: false
           });
@@ -139,24 +245,25 @@ export default function CreateExpense() {
 
       // 1. Simpan ke tabel Expenses
       let inserts = [];
-      let finalAmount = Number(form.amount);
+      const rawAmount = roundRupiah(form.amount);
+      let finalAmount = rawAmount;
 
       // Hitung total potongan kasbon jika ada
       let kasbonDeduction = 0;
       if (selectedKasbons.length > 0) {
         kasbonDeduction = activeKasbons
           .filter(k => selectedKasbons.includes(k.id))
-          .reduce((sum, k) => sum + Number(k.amount), 0);
+          .reduce((sum, k) => sum + roundRupiah(k.amount), 0);
       }
 
       if (expenseType === "pelunasan") {
-        finalAmount = -Math.abs(Number(form.amount));
+        finalAmount = -Math.abs(rawAmount);
       } else if (expenseType === "gaji" && kasbonDeduction > 0) {
-        finalAmount = Number(form.amount) - kasbonDeduction;
+        finalAmount = roundRupiah(rawAmount - kasbonDeduction);
       }
 
       if (expenseType === "shipment") {
-        const splitAmount = finalAmount / selectedShipments.length;
+        const splitAmount = roundRupiah(finalAmount / selectedShipments.length);
         inserts = selectedShipments.map(id => ({
           shipment_id: id,
           employee_id: null,
@@ -171,7 +278,7 @@ export default function CreateExpense() {
         inserts = [{
           shipment_id: null,
           employee_id: (expenseType === "gaji" || expenseType === "kasbon") ? (form.employee_id || null) : null,
-          description: form.description + (kasbonDeduction > 0 ? ` (Potong Kasbon Rp ${kasbonDeduction.toLocaleString()})` : ""),
+          description: form.description + (kasbonDeduction > 0 ? ` (Potong Kasbon Rp ${kasbonDeduction.toLocaleString("id-ID")})` : ""),
           amount: finalAmount,
           category: form.category,
           attachment_url: attachmentUrl,
@@ -208,7 +315,7 @@ export default function CreateExpense() {
             {
               employee_id: form.employee_id,
               period: currentPeriod,
-              basic_salary: Number(form.amount),
+              basic_salary: rawAmount,
               status: "Draft",
               created_at: new Date(expenseDate).toISOString()
             }
@@ -328,15 +435,13 @@ export default function CreateExpense() {
                       onChange={() => handleKasbonCheck(k.id)}
                       style={{ marginRight: '8px' }}
                     />
-                    {k.employees?.name ? `[${k.employees.name}] ` : ''}{k.description} (Rp {k.amount.toLocaleString()}) - {new Date(k.created_at).toLocaleDateString()}
+                    {k.employees?.name ? `[${k.employees.name}] ` : ''}{k.description} (Rp {Number(k.amount).toLocaleString("id-ID")}) - {new Date(k.created_at).toLocaleDateString()}
                   </label>
                 </div>
               ))}
             </div>
           </>
         )}
-
-
 
         {/* KATEGORI */}
         <label style={{ fontSize: '14px', fontWeight: 'bold' }}>Kategori Akuntansi</label>
@@ -381,15 +486,15 @@ export default function CreateExpense() {
             </optgroup>
           )}
 
-           {/* SEWA MOBIL */}
-           {expenseType === "sewa" && (
-           <optgroup label="Biaya Sewa Kendaraan">
-           <option value="Sewa Mobil Harian">Sewa Mobil Harian</option>
-           <option value="Sewa Mobil Bulanan">Sewa Mobil Bulanan</option>
-           <option value="Sewa Mobil Tahunan">Sewa Mobil Tahunan</option>
-           <option value="Sewa Driver">Sewa Driver</option>
-           </optgroup>
-           )}
+          {/* SEWA MOBIL */}
+          {expenseType === "sewa" && (
+            <optgroup label="Biaya Sewa Kendaraan">
+              <option value="Sewa Mobil Harian">Sewa Mobil Harian</option>
+              <option value="Sewa Mobil Bulanan">Sewa Mobil Bulanan</option>
+              <option value="Sewa Mobil Tahunan">Sewa Mobil Tahunan</option>
+              <option value="Sewa Driver">Sewa Driver</option>
+            </optgroup>
+          )}
 
           {/* UMUM */}
           <optgroup label="Umum & Lainnya">
@@ -432,6 +537,11 @@ export default function CreateExpense() {
           onChange={handleFileChange}
           style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#fff' }}
         />
+        {compressInfo && (
+          <div style={{ fontSize: '12px', color: '#475569', marginTop: '-8px' }}>
+            {compressInfo}
+          </div>
+        )}
 
         {/* BUTTONS */}
         <button
