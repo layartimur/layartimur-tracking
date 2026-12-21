@@ -54,7 +54,15 @@ export default function Home() {
   }
 
   return (
-    <div className="heroPremium">
+    <div
+      className="heroPremium"
+      style={{
+        backgroundImage: "url('/latim-natal.jpeg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }}
+    >
 
       {/* ================= NAVBAR ================= */}
       <nav className={`navbarPremium ${scrolled ? "scrolled" : ""}`}>
@@ -161,7 +169,7 @@ export default function Home() {
           style={{ cursor: "pointer" }}
         >
           <img
-            src="/chat-timo.png"
+            src="/chat-timo-natal.png"
             alt="Chat Timo"
             style={{
               width: 120,
