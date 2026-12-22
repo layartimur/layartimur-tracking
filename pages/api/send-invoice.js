@@ -7,14 +7,22 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const roundRupiah = (value) => Math.round(Number(value) || 0);
+const roundRupiah = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round(num) || 0;
+};
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { shipment_id } = req.body;
+  const { shipment_id } = req.body || {};
+
+  if (!shipment_id) {
+    return res.status(400).json({ error: "Shipment ID wajib diisi" });
+  }
 
   try {
     console.log("Shipment ID:", shipment_id);
@@ -32,11 +40,16 @@ export default async function handler(req, res) {
     }
 
     // ambil record invoice (status & total jika ada)
-    const { data: invoiceRecord } = await supabase
+    const { data: invoiceRecord, error: invoiceError } = await supabase
       .from("invoices")
       .select("status, total, shipment_id")
       .eq("shipment_id", shipment.id)
       .maybeSingle();
+
+    if (invoiceError) {
+      console.log("INVOICE ERROR:", invoiceError);
+      return res.status(500).json({ error: "Gagal membaca data invoice" });
+    }
 
     const cleanStatus = String(invoiceRecord?.status || "Unpaid").trim();
     const roundedInvoiceTotal =
@@ -49,7 +62,7 @@ export default async function handler(req, res) {
       .eq("nama_pt", shipment.customer_name)
       .single();
 
-    if (customerError || !customer) {
+    if (customerError || !customer || !customer.email?.trim()) {
       console.log("CUSTOMER ERROR:", customerError);
       return res.status(400).json({ error: "Email customer tidak ditemukan" });
     }
@@ -68,7 +81,8 @@ export default async function handler(req, res) {
     const roundedShipment = {
       ...shipment,
       weight: roundRupiah(shipment.weight),
-      price: shipment.price != null ? roundRupiah(shipment.price) : shipment.price,
+      price:
+        shipment.price != null ? roundRupiah(shipment.price) : shipment.price,
       cost: shipment.cost != null ? roundRupiah(shipment.cost) : shipment.cost,
       item_value:
         shipment.item_value != null
@@ -85,7 +99,7 @@ export default async function handler(req, res) {
     }));
 
     // generate PDF
-    const pdfArrayBuffer = await generateInvoicePDF(
+    const pdfResult = await generateInvoicePDF(
       {
         ...roundedShipment,
         shipments: roundedShipment,
@@ -95,7 +109,18 @@ export default async function handler(req, res) {
       roundedItems
     );
 
-    const pdfBuffer = Buffer.from(pdfArrayBuffer);
+    const pdfBuffer = Buffer.isBuffer(pdfResult)
+      ? pdfResult
+      : Buffer.from(pdfResult);
+
+    // bersihkan nama file lampiran (hapus karakter "/")
+    const rawFileRef = shipment.sj_number || shipment.tracking_number || "INVOICE";
+    const safeFileRef =
+      String(rawFileRef)
+        .trim()
+        .replace(/[\/\\]+/g, "-")
+        .replace(/\s+/g, "-")
+        .replace(/[^a-zA-Z0-9._-]/g, "") || "INVOICE";
 
     // setup email
     const transporter = nodemailer.createTransport({
@@ -109,7 +134,7 @@ export default async function handler(req, res) {
     // kirim email
     await transporter.sendMail({
       from: "layartimur37@gmail.com",
-      to: customer.email,
+      to: customer.email.trim(),
       subject: `Invoice Pengiriman ${shipment.tracking_number}`,
       html: `
         <h3>Invoice Pengiriman</h3>
@@ -129,7 +154,7 @@ export default async function handler(req, res) {
       `,
       attachments: [
         {
-          filename: `INVOICE-${shipment.sj_number || shipment.tracking_number}.pdf`,
+          filename: `INVOICE-${safeFileRef}.pdf`,
           content: pdfBuffer,
         },
       ],
