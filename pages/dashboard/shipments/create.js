@@ -7,7 +7,11 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const roundRupiah = (value) => Math.round(Number(value) || 0);
+const roundRupiah = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round(num) || 0;
+};
 
 const formatRupiahNumber = (value) =>
   roundRupiah(value).toLocaleString("id-ID", {
@@ -15,8 +19,17 @@ const formatRupiahNumber = (value) =>
     maximumFractionDigits: 0,
   });
 
-export default function CreateShipment() {
+const createEmptyItem = () => ({
+  name: "",
+  qty: 1,
+  unit: "Pcs",
+  price: "",
+  nominal: "",
+  insurance: false,
+  keterangan: "",
+});
 
+export default function CreateShipment() {
   const router = useRouter();
 
   const [vehicles, setVehicles] = useState([]);
@@ -34,7 +47,7 @@ export default function CreateShipment() {
     weight: "",
     recipient_name: "",
     recipient_phone: "",
-    recipient_address: ""
+    recipient_address: "",
   });
 
   const [isDifferentAddress, setIsDifferentAddress] = useState(false);
@@ -42,17 +55,7 @@ export default function CreateShipment() {
   const [selectedToko, setSelectedToko] = useState("");
   const [saveNewToko, setSaveNewToko] = useState(false);
 
-  const [items, setItems] = useState([
-    { 
-      name: "", 
-      qty: 1, 
-      unit: "Pcs", 
-      price: 0, 
-      nominal: 0, 
-      insurance: false,
-      keterangan: ""
-    }
-  ]);
+  const [items, setItems] = useState([createEmptyItem()]);
 
   useEffect(() => {
     loadVehicles();
@@ -66,60 +69,62 @@ export default function CreateShipment() {
       .select("*")
       .order("nama_toko");
 
-    console.log("Data Toko Penerima:", data);
     if (error) console.error("Error load toko:", error);
 
     setTokoPenerima(data || []);
   };
 
   const loadVehicles = async () => {
-    const { data } = await supabase
-      .from("vehicles")
-      .select("*");
-
+    const { data } = await supabase.from("vehicles").select("*");
     setVehicles(data || []);
   };
 
   const loadCustomers = async () => {
-
     const { data } = await supabase
       .from("customers")
       .select("nama_pt, phone, address")
       .order("nama_pt");
 
     setCustomers(data || []);
-
   };
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
 
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    });
-
+  const handleCustomerTypeChange = (e) => {
+    setCustomerType(e.target.value);
+    setForm((prev) => ({
+      ...prev,
+      customer_name: "",
+      phone: "",
+      address: "",
+    }));
   };
 
   const handleCustomerSelect = (e) => {
-
     const selected = e.target.value;
-
-    const customer = customers.find(c => c.nama_pt === selected);
+    const customer = customers.find((c) => c.nama_pt === selected);
 
     if (customer) {
-      setForm({
-        ...form,
+      setForm((prev) => ({
+        ...prev,
         customer_name: customer.nama_pt,
         phone: customer.phone || "",
-        address: customer.address || ""
-      });
+        address: customer.address || "",
+      }));
     } else {
-      setForm({
-        ...form,
-        customer_name: selected
-      });
+      setForm((prev) => ({
+        ...prev,
+        customer_name: selected,
+        phone: "",
+        address: "",
+      }));
     }
-
   };
 
   const handleRecipientSelect = (e) => {
@@ -132,107 +137,102 @@ export default function CreateShipment() {
         ...prev,
         recipient_name: "",
         recipient_phone: "",
-        recipient_address: ""
+        recipient_address: "",
       }));
       return;
     }
 
     setRecipientMode("toko");
-    const toko = tokoPenerima.find(t => t.nama_toko === selected);
+    const toko = tokoPenerima.find((t) => t.nama_toko === selected);
 
     if (toko) {
       setForm((prev) => ({
         ...prev,
         recipient_name: toko.nama_toko,
         recipient_phone: toko.phone || "",
-        recipient_address: toko.address || ""
+        recipient_address: toko.address || "",
       }));
     } else {
       setForm((prev) => ({
         ...prev,
         recipient_name: "",
         recipient_phone: "",
-        recipient_address: ""
+        recipient_address: "",
       }));
     }
   };
 
   const handleItemChange = (index, field, value) => {
-
-    const updated = [...items];
-
-    updated[index][field] = value;
-
-    setItems(updated);
-
+    setItems((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, [field]: value } : item))
+    );
   };
 
   const addItem = () => {
-
-    setItems([
-      ...items,
-      { 
-        name: "", 
-        qty: 1, 
-        unit: "Pcs", 
-        price: 0, 
-        nominal: 0, 
-        insurance: false,
-        keterangan: ""
-      }
-    ]);
-
+    setItems((prev) => [...prev, createEmptyItem()]);
   };
 
   const removeItem = (index) => {
-
-    const updated = [...items];
-
-    updated.splice(index, 1);
-
-    setItems(updated);
-
+    setItems((prev) => {
+      if (prev.length <= 1) return prev;
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
-  const calculateTotal = () => {
+  // Hitungan disamakan persis dengan utils/generateInvoicePDF.js
+  const calculateTotals = () => {
+    const isPTOase = (form.customer_name || "").toLowerCase().includes("oase");
+    const berat = roundRupiah(form.weight);
 
-    const berat = Number(form.weight) || 0;
+    let subtotalTotal = 0;
+    let insuranceTotal = 0;
 
-    let total = 0;
+    items.forEach((item) => {
+      const hargaDasar = roundRupiah(item.price);
+      const hargaPerKg = isPTOase
+        ? roundRupiah((hargaDasar * 1025) / 1000)
+        : hargaDasar;
 
-    items.forEach(item => {
+      const subtotal = roundRupiah(berat * hargaPerKg);
+      const nominal = roundRupiah(item.nominal);
+      const ins = item.insurance ? roundRupiah((nominal * 2) / 1000) : 0;
 
-      const hargaPerKg = Number(item.price) || 0;
-
-      const subtotal = berat * hargaPerKg;
-
-      const ins = item.insurance
-        ? (Number(item.nominal) || 0) * 0.002
-        : 0;
-
-      total += subtotal + ins;
-
+      subtotalTotal += subtotal;
+      insuranceTotal += ins;
     });
 
-    return roundRupiah(total);
+    const grandTotal = subtotalTotal + insuranceTotal;
 
+    return {
+      isPTOase,
+      berat,
+      subtotalTotal,
+      insuranceTotal,
+      grandTotal,
+    };
   };
 
-  const handleSubmit = async () => {
+  const totals = calculateTotals();
 
-    if (!form.tracking_number || !form.customer_name) {
+  const handleSubmit = async () => {
+    if (!form.tracking_number.trim() || !form.customer_name.trim()) {
       alert("Tracking & Customer wajib diisi");
       return;
     }
 
-    if (!form.weight) {
-      alert("Berat wajib diisi");
+    if (totals.berat <= 0) {
+      alert("Berat wajib diisi dan harus lebih dari 0");
       return;
     }
 
     setLoading(true);
 
-    if (isDifferentAddress && recipientMode === "manual" && saveNewToko && form.recipient_name.trim()) {
+    if (
+      isDifferentAddress &&
+      recipientMode === "manual" &&
+      saveNewToko &&
+      form.recipient_name.trim()
+    ) {
       const namaBaru = form.recipient_name.trim();
       const sudahAda = tokoPenerima.some(
         (t) => (t.nama_toko || "").toLowerCase() === namaBaru.toLowerCase()
@@ -240,39 +240,44 @@ export default function CreateShipment() {
       if (!sudahAda) {
         const { error: tokoError } = await supabase
           .from("toko_penerima")
-          .insert([{
-            nama_toko: namaBaru,
-            phone: form.recipient_phone || "",
-            address: form.recipient_address || ""
-          }]);
+          .insert([
+            {
+              nama_toko: namaBaru,
+              phone: form.recipient_phone || "",
+              address: form.recipient_address || "",
+            },
+          ]);
         if (tokoError) {
           console.error("SAVE TOKO ERROR:", tokoError);
         }
       }
     }
 
-    const roundedWeight = roundRupiah(form.weight);
-    const roundedTotal = calculateTotal();
+    const roundedWeight = totals.berat;
+    const roundedTotal = totals.grandTotal;
+    const roundedInsuranceTotal = totals.insuranceTotal;
 
     const { data: shipment, error } = await supabase
       .from("shipments")
-      .insert([{
-        tracking_number: form.tracking_number,
-        customer_name: form.customer_name,
-        phone: form.phone,
-        address: form.address,
-        recipient_name: isDifferentAddress ? form.recipient_name : null,
-        recipient_phone: isDifferentAddress ? form.recipient_phone : null,
-        recipient_address: isDifferentAddress ? form.recipient_address : null,
-        vehicle_id: form.vehicle_id || null,
-        weight: roundedWeight,
-        price: roundedTotal,
-        cost: roundedTotal,
-        item_value: roundRupiah(
-          items.reduce((sum, item) => sum + (Number(item.nominal) || 0), 0)
-        ),
-        status: "Diproses"
-      }])
+      .insert([
+        {
+          tracking_number: form.tracking_number.trim(),
+          customer_name: form.customer_name.trim(),
+          phone: form.phone,
+          address: form.address,
+          recipient_name: isDifferentAddress ? form.recipient_name : null,
+          recipient_phone: isDifferentAddress ? form.recipient_phone : null,
+          recipient_address: isDifferentAddress ? form.recipient_address : null,
+          vehicle_id: form.vehicle_id || null,
+          weight: roundedWeight,
+          price: roundedTotal,
+          cost: roundedTotal,
+          item_value: roundRupiah(
+            items.reduce((sum, item) => sum + roundRupiah(item.nominal), 0)
+          ),
+          status: "Diproses",
+        },
+      ])
       .select()
       .single();
 
@@ -282,15 +287,16 @@ export default function CreateShipment() {
       return;
     }
 
-    const itemsToInsert = items.map(item => ({
+    // Simpan harga DASAR di shipment_items agar generateInvoicePDF.js tidak menghitung PPh 2,5% dua kali
+    const itemsToInsert = items.map((item) => ({
       shipment_id: shipment.id,
       name: item.name || "-",
       qty: roundRupiah(item.qty),
       unit: item.unit || "-",
       price: roundRupiah(item.price),
       item_value: roundRupiah(item.nominal),
-      insurance: item.insurance || false,
-      keterangan: item.keterangan || ""
+      insurance: Boolean(item.insurance),
+      keterangan: item.keterangan || "",
     }));
 
     const { error: itemError } = await supabase
@@ -299,82 +305,81 @@ export default function CreateShipment() {
 
     if (itemError) {
       console.error("ITEM INSERT ERROR:", itemError);
-      alert("Gagal simpan item");
+      alert("Gagal simpan item: " + itemError.message);
       setLoading(false);
       return;
     }
 
-    await supabase.from("invoices").insert([{
-      shipment_id: shipment.id,
-      total: roundedTotal,
-      status: "Unpaid"
-    }]);
+    const { error: invoiceError } = await supabase.from("invoices").insert([
+      {
+        shipment_id: shipment.id,
+        total: roundedTotal,
+        insurance_total: roundedInsuranceTotal,
+        status: "Unpaid",
+      },
+    ]);
+
+    if (invoiceError) {
+      console.error("INVOICE INSERT ERROR:", invoiceError);
+      alert("Shipment tersimpan, tapi gagal buat invoice: " + invoiceError.message);
+      setLoading(false);
+      return;
+    }
 
     alert("Shipment & Invoice berhasil dibuat 🚀");
-
     router.push("/dashboard/shipments");
-
   };
 
   return (
-
     <div className="adminWrapper">
-
       <div className="adminContainer">
-
         <h1>Create Shipment</h1>
 
         <input
           name="tracking_number"
           placeholder="Tracking"
+          value={form.tracking_number}
           onChange={handleChange}
         />
 
-        <select
-          value={customerType}
-          onChange={(e) => setCustomerType(e.target.value)}
-        >
-
+        <select value={customerType} onChange={handleCustomerTypeChange}>
           <option value="langganan_pt">Customer Langganan (PT)</option>
           <option value="langganan_individu">Customer Langganan (Individu)</option>
           <option value="umum">Customer Umum</option>
-
         </select>
 
         {customerType.startsWith("langganan") ? (
-
           <select
             name="customer_name"
             value={form.customer_name}
             onChange={handleCustomerSelect}
           >
-
             <option value="">
-              {customerType === "langganan_pt" ? "Pilih PT" : "Pilih Customer Individu"}
+              {customerType === "langganan_pt"
+                ? "Pilih PT"
+                : "Pilih Customer Individu"}
             </option>
 
             {customers
-              .filter(c => 
-                customerType === "langganan_pt" 
-                  ? c.nama_pt.toUpperCase().includes("PT") 
-                  : !c.nama_pt.toUpperCase().includes("PT")
-              )
+              .filter((c) => {
+                const nama = (c.nama_pt || "").toUpperCase();
+                return customerType === "langganan_pt"
+                  ? nama.includes("PT")
+                  : !nama.includes("PT");
+              })
               .map((c, i) => (
-              <option key={i} value={c.nama_pt}>
-                {c.nama_pt}
-              </option>
-            ))}
-
+                <option key={i} value={c.nama_pt}>
+                  {c.nama_pt}
+                </option>
+              ))}
           </select>
-
         ) : (
-
           <input
             name="customer_name"
             placeholder="Nama Customer"
+            value={form.customer_name}
             onChange={handleChange}
           />
-
         )}
 
         <input
@@ -392,9 +397,17 @@ export default function CreateShipment() {
         />
 
         <div style={{ marginTop: 20, marginBottom: 20 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontWeight: "bold" }}>
-            <input 
-              type="checkbox" 
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              cursor: "pointer",
+              fontWeight: "bold",
+            }}
+          >
+            <input
+              type="checkbox"
               checked={isDifferentAddress}
               onChange={(e) => {
                 const checked = e.target.checked;
@@ -403,6 +416,12 @@ export default function CreateShipment() {
                   setRecipientMode("toko");
                   setSelectedToko("");
                   setSaveNewToko(false);
+                  setForm((prev) => ({
+                    ...prev,
+                    recipient_name: "",
+                    recipient_phone: "",
+                    recipient_address: "",
+                  }));
                 }
               }}
               style={{ width: "20px", height: "20px" }}
@@ -412,17 +431,35 @@ export default function CreateShipment() {
         </div>
 
         {isDifferentAddress && (
-          <div style={{ padding: 15, border: "1px dashed #ccc", marginBottom: 20, borderRadius: 8 }}>
-            <h4 style={{ marginTop: 0 }}>Data Penerima (Tampil di Surat Jalan)</h4>
+          <div
+            style={{
+              padding: 15,
+              border: "1px dashed #ccc",
+              marginBottom: 20,
+              borderRadius: 8,
+            }}
+          >
+            <h4 style={{ marginTop: 0 }}>
+              Data Penerima (Tampil di Surat Jalan)
+            </h4>
 
-            <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                marginBottom: 10,
+                flexWrap: "wrap",
+              }}
+            >
               <select
                 value={selectedToko}
                 onChange={handleRecipientSelect}
                 style={{ flex: 1, minWidth: 220 }}
               >
                 <option value="">-- Pilih Toko Langganan Oase --</option>
-                <option value="__manual__">+ Input Manual (Tidak ada di daftar)</option>
+                <option value="__manual__">
+                  + Input Manual (Tidak ada di daftar)
+                </option>
                 {tokoPenerima.map((c, i) => (
                   <option key={i} value={c.nama_toko}>
                     {c.nama_toko}
@@ -439,7 +476,7 @@ export default function CreateShipment() {
                     ...prev,
                     recipient_name: "",
                     recipient_phone: "",
-                    recipient_address: ""
+                    recipient_address: "",
                   }));
                 }}
               >
@@ -449,7 +486,8 @@ export default function CreateShipment() {
 
             {recipientMode === "manual" && (
               <div style={{ fontSize: 12, marginBottom: 8, opacity: 0.85 }}>
-                Mode Input Manual aktif — isi nama, no HP, dan alamat penerima di bawah.
+                Mode Input Manual aktif — isi nama, no HP, dan alamat penerima di
+                bawah.
               </div>
             )}
 
@@ -473,7 +511,15 @@ export default function CreateShipment() {
             />
 
             {recipientMode === "manual" && (
-              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 13 }}>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  marginTop: 8,
+                  fontSize: 13,
+                }}
+              >
                 <input
                   type="checkbox"
                   checked={saveNewToko}
@@ -489,101 +535,115 @@ export default function CreateShipment() {
           name="weight"
           type="number"
           placeholder="Berat (Kg)"
+          value={form.weight}
           onChange={handleChange}
         />
 
         <select
           name="vehicle_id"
+          value={form.vehicle_id}
           onChange={handleChange}
         >
-
           <option value="">Pilih Kendaraan</option>
 
-          {vehicles.map(v => (
+          {vehicles.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name} - {v.plate_number}
             </option>
           ))}
-
         </select>
 
         <h3>Items</h3>
 
+        {totals.isPTOase && (
+          <div style={{ fontSize: 13, marginBottom: 8, opacity: 0.9 }}>
+            PT Oase terdeteksi — isi <b>Harga Dasar / Kg</b> (mis. 16000). Sistem
+            otomatis menambahkan PPh 2,5% (menjadi Rp 16.400/kg) di total &amp; PDF.
+          </div>
+        )}
+
         {items.map((item, index) => (
-
           <div key={index}>
-
             <input
               placeholder="Nama Barang"
+              value={item.name}
               onChange={(e) => handleItemChange(index, "name", e.target.value)}
             />
 
             <input
               type="number"
               placeholder="Jumlah Unit"
+              value={item.qty}
               onChange={(e) => handleItemChange(index, "qty", e.target.value)}
             />
 
             <input
               placeholder="Satuan"
+              value={item.unit}
               onChange={(e) => handleItemChange(index, "unit", e.target.value)}
             />
 
             <input
               placeholder="Keterangan (contoh: 11 koli / 2 dos)"
-              onChange={(e) => handleItemChange(index, "keterangan", e.target.value)}
+              value={item.keterangan}
+              onChange={(e) =>
+                handleItemChange(index, "keterangan", e.target.value)
+              }
             />
 
             <input
               type="number"
-              placeholder="Harga / Kg"
+              placeholder={totals.isPTOase ? "Harga Dasar / Kg" : "Harga / Kg"}
+              value={item.price}
               onChange={(e) => handleItemChange(index, "price", e.target.value)}
             />
 
             <input
               type="number"
               placeholder="Nominal Barang"
-              onChange={(e) => handleItemChange(index, "nominal", e.target.value)}
+              value={item.nominal}
+              onChange={(e) =>
+                handleItemChange(index, "nominal", e.target.value)
+              }
             />
 
             <label>
-
               <input
                 type="checkbox"
-                onChange={(e) => handleItemChange(index, "insurance", e.target.checked)}
+                checked={item.insurance}
+                onChange={(e) =>
+                  handleItemChange(index, "insurance", e.target.checked)
+                }
               />
-
               Asuransi 0.2%
-
             </label>
 
-            <button onClick={() => removeItem(index)}>
+            <button
+              type="button"
+              onClick={() => removeItem(index)}
+              disabled={items.length <= 1}
+            >
               Hapus
             </button>
-
           </div>
-
         ))}
 
-        <button onClick={addItem}>
+        <button type="button" onClick={addItem}>
           + Tambah Item
         </button>
 
-        <h3>Total: Rp {formatRupiahNumber(calculateTotal())}</h3>
+        <div style={{ marginTop: 12, lineHeight: 1.6 }}>
+          <div>Subtotal Ongkir: Rp {formatRupiahNumber(totals.subtotalTotal)}</div>
+          <div>Asuransi (0,2%): Rp {formatRupiahNumber(totals.insuranceTotal)}</div>
+          <h3 style={{ marginTop: 4 }}>
+            Total: Rp {formatRupiahNumber(totals.grandTotal)}
+          </h3>
+        </div>
 
-        <button
-          onClick={handleSubmit}
-          disabled={loading}
-        >
-
+        <button type="button" onClick={handleSubmit} disabled={loading}>
           {loading ? "Menyimpan..." : "Simpan Shipment"}
-
         </button>
-
       </div>
-
     </div>
-
   );
-
 }
