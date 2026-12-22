@@ -2,10 +2,27 @@ import Link from "next/link";
 
 export default function Harga() {
   return (
-    <div className="pageWrapper">
-
-      <div className="pageContainer">
-
+    <div
+      className="pageWrapper"
+      style={{
+        backgroundColor: "#0f172a",
+        backgroundImage:
+          "linear-gradient(rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.35)), url('/latim-natal.jpeg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        minHeight: "100vh",
+      }}
+    >
+      <div
+        className="pageContainer"
+        style={{
+          backgroundColor: "rgba(255, 255, 255, 0.94)",
+          backdropFilter: "blur(8px)",
+          WebkitBackdropFilter: "blur(8px)",
+          boxShadow: "0 20px 45px rgba(0, 0, 0, 0.28)",
+        }}
+      >
         <h1>Cek Harga Pengiriman</h1>
         <p className="subtitle">
           Berikut estimasi harga pengiriman per kilogram (Kg) dari Surabaya:
@@ -54,6 +71,7 @@ export default function Harga() {
           <a
             href="https://wa.me/6285977833502"
             target="_blank"
+            rel="noopener noreferrer"
             className="waButtonHarga"
           >
             Hubungi Admin via WhatsApp
@@ -63,7 +81,6 @@ export default function Harga() {
         <Link href="/">
           <button className="backBtn">← Kembali ke Home</button>
         </Link>
-
       </div>
     </div>
   );
