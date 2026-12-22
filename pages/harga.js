@@ -29,6 +29,10 @@ export default function Harga() {
               <tr><td>Surabaya - Kefa/TTU</td><td>Rp 25.000 / Kg</td></tr>
               <tr><td>Surabaya - Atambua</td><td>Rp 30.000 / Kg</td></tr>
               <tr><td>Surabaya - Malaka</td><td>Rp 35.000 / Kg</td></tr>
+              <tr><td>Surabaya - Bajawa</td><td>Rp 25.000 / Kg</td></tr>
+              <tr><td>Surabaya - Ruteng</td><td>Rp 30.000 / Kg</td></tr>
+              <tr><td>Surabaya - Labuan Bajo</td><td>Rp 35.000 / Kg</td></tr>
+              <tr><td>Surabaya - Mbay</td><td>Rp 30.000 / Kg</td></tr>
               <tr><td>Kupang - Soe</td><td>Rp 10.000 / Kg</td></tr>
               <tr><td>Kupang - Kefa</td><td>Rp 11.000 / Kg</td></tr>
               <tr><td>Kupang - Atambua</td><td>Rp 13.000 / Kg</td></tr>
@@ -42,6 +46,9 @@ export default function Harga() {
           <p>
             Untuk pengiriman <b>barang elektronik</b>, perhitungan biaya dapat
             berbeda tergantung jenis barang, nilai barang, dan metode pengiriman.
+          </p>
+          <p style={{ marginTop: 10 }}>
+            Untuk <b>pengiriman antar wilayah di NTT</b>, silakan hubungi admin.
           </p>
 
           <a
