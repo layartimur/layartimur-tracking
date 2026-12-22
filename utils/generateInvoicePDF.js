@@ -2,297 +2,304 @@ import { jsPDF } from "jspdf";
 import fs from "fs";
 import path from "path";
 
+/* ================= HELPER PEMBULATAN & FORMAT ================= */
+
+function roundRupiah(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round(num) || 0;
+}
+
+function formatRupiah(val) {
+  return `Rp ${roundRupiah(val).toLocaleString("id-ID", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  })}`;
+}
+
 /* ================= TERBILANG ================= */
 
-function terbilang(n){
+function terbilang(n) {
+  const angka = [
+    "",
+    "satu",
+    "dua",
+    "tiga",
+    "empat",
+    "lima",
+    "enam",
+    "tujuh",
+    "delapan",
+    "sembilan",
+    "sepuluh",
+    "sebelas",
+  ];
 
-const angka=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
+  n = roundRupiah(n);
 
-n=Math.floor(n);
+  if (n < 0) return "";
+  if (n < 12) return angka[n];
+  if (n < 20) return terbilang(n - 10) + " belas";
+  if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh " + terbilang(n % 10);
+  if (n < 200) return "seratus " + terbilang(n - 100);
+  if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus " + terbilang(n % 100);
+  if (n < 2000) return "seribu " + terbilang(n - 1000);
+  if (n < 1000000) return terbilang(Math.floor(n / 1000)) + " ribu " + terbilang(n % 1000);
+  if (n < 1000000000) return terbilang(Math.floor(n / 1000000)) + " juta " + terbilang(n % 1000000);
 
-if(n<12) return angka[n];
-if(n<20) return terbilang(n-10)+" belas";
-if(n<100) return terbilang(Math.floor(n/10))+" puluh "+terbilang(n%10);
-if(n<200) return "seratus "+terbilang(n-100);
-if(n<1000) return terbilang(Math.floor(n/100))+" ratus "+terbilang(n%100);
-if(n<2000) return "seribu "+terbilang(n-1000);
-if(n<1000000) return terbilang(Math.floor(n/1000))+" ribu "+terbilang(n%1000);
-if(n<1000000000) return terbilang(Math.floor(n/1000000))+" juta "+terbilang(n%1000000);
-
-return "";
-
+  return "";
 }
 
 /* ================= LOAD IMAGE ================= */
 
-function loadImage(file){
+function loadImage(file) {
+  try {
+    const filePath = path.join(process.cwd(), "public", file);
+    const base64 = fs.readFileSync(filePath).toString("base64");
 
-try{
-
-const filePath = path.join(process.cwd(),"public",file);
-const base64 = fs.readFileSync(filePath).toString("base64");
-
-return `data:image/png;base64,${base64}`;
-
-}catch{
-
-return null;
-
-}
-
+    return `data:image/png;base64,${base64}`;
+  } catch {
+    return null;
+  }
 }
 
 /* ================= MAIN ================= */
 
-export async function generateInvoicePDF(invoice,items){
-console.log("STATUS INVOICE:", invoice.status);
-const shipment = invoice.shipments || {};
+export async function generateInvoicePDF(invoice, items) {
+  console.log("STATUS INVOICE:", invoice.status);
+  const shipment = invoice.shipments || {};
+  const isPTOase = (shipment.customer_name || "").toLowerCase().includes("oase");
 
-const doc = new jsPDF("p","mm","a4");
+  const doc = new jsPDF("p", "mm", "a4");
 
-const margin = 15;
-const pageWidth = 210;
+  const margin = 15;
+  const pageWidth = 210;
 
-/* ================= LOGO ================= */
+  /* ================= LOGO ================= */
 
-const logo = loadImage("logosj.png");
+  const logo = loadImage("logosj.png");
 
-if(logo){
-doc.addImage(logo,"PNG",margin,15,30,30);
-}
+  if (logo) {
+    doc.addImage(logo, "PNG", margin, 15, 30, 30);
+  }
 
-/* ================= HEADER ================= */
+  /* ================= HEADER ================= */
 
-doc.setFont("helvetica","bold");
-doc.setFontSize(16);
-doc.text("LAYAR TIMUR",50,20);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text("LAYAR TIMUR", 50, 20);
 
-doc.setFont("helvetica","normal");
-doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
 
-doc.text("Jl. Teluk Bitung No.56 Perak Utara",50,26);
-doc.text("Kec. Pabean Cantikan",50,31);
-doc.text("Surabaya - Jawa Timur - 60165",50,36);
-doc.text("Email : layartimur37@gmail.com",50,41);
-doc.text("No. Telpon : 0859 7783 3502",50,46);
+  doc.text("Jl. Teluk Bitung No.56 Perak Utara", 50, 26);
+  doc.text("Kec. Pabean Cantikan", 50, 31);
+  doc.text("Surabaya - Jawa Timur - 60165", 50, 36);
+  doc.text("Email : layartimur37@gmail.com", 50, 41);
+  doc.text("No. Telpon : 0859 7783 3502", 50, 46);
 
-/* ================= HEADER KANAN ================= */
+  /* ================= HEADER KANAN ================= */
 
-doc.setFont("helvetica","bold");
-doc.setFontSize(16);
-doc.text("INVOICE",pageWidth-margin,20,{align:"right"});
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text("INVOICE", pageWidth - margin, 20, { align: "right" });
 
-doc.setFont("helvetica","normal");
-doc.setFontSize(11);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
 
-const tanggalInvoice = shipment.delivered_at
-? new Date(shipment.delivered_at).toLocaleDateString("id-ID",{
-day:"numeric",
-month:"long",
-year:"numeric"
-})
-: "-";
+  const tanggalInvoice = shipment.delivered_at
+    ? new Date(shipment.delivered_at).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "-";
 
-const invoiceNumber = shipment.sj_number
-? `INVOICE-${shipment.sj_number.replace(/\//g,"")}`
-: "-";
+  const invoiceNumber = shipment.sj_number
+    ? `INVOICE-${shipment.sj_number.replace(/\//g, "")}`
+    : "-";
 
-const labelX = pageWidth - margin - 55;
-const colonX = labelX + 20;
-const valueX = colonX + 4;
+  const labelX = pageWidth - margin - 55;
+  const colonX = labelX + 20;
+  const valueX = colonX + 4;
 
-doc.text("Tgl Invoice",labelX,30);
-doc.text(":",colonX,30);
-doc.text(tanggalInvoice,valueX,30);
+  doc.text("Tgl Invoice", labelX, 30);
+  doc.text(":", colonX, 30);
+  doc.text(tanggalInvoice, valueX, 30);
 
-doc.text("No. Invoice",labelX,38);
-doc.text(":",colonX,38);
-doc.text(invoiceNumber,valueX,38);
+  doc.text("No. Invoice", labelX, 38);
+  doc.text(":", colonX, 38);
+  doc.text(invoiceNumber, valueX, 38);
 
-/* ================= CUSTOMER ================= */
+  /* ================= CUSTOMER ================= */
 
-doc.setFont("helvetica","bold");
-doc.text("KEPADA YTH.",margin,65);
+  doc.setFont("helvetica", "bold");
+  doc.text("KEPADA YTH.", margin, 65);
 
-doc.setFont("helvetica","normal");
+  doc.setFont("helvetica", "normal");
 
-doc.text(shipment.customer_name || "-",margin,72);
-const addressText = `Alamat : ${shipment.address || "-"}`;
-const addressLines = doc.splitTextToSize(addressText, pageWidth - margin * 2);
-doc.text(addressLines, margin, 78);
-const nextY = 78 + (addressLines.length * 5);
-doc.text(`Telp : ${shipment.phone || "-"}`, margin, nextY);
+  doc.text(shipment.customer_name || "-", margin, 72);
+  const addressText = `Alamat : ${shipment.address || "-"}`;
+  const addressLines = doc.splitTextToSize(addressText, pageWidth - margin * 2);
+  doc.text(addressLines, margin, 78);
+  const nextY = 78 + addressLines.length * 5;
+  doc.text(`Telp : ${shipment.phone || "-"}`, margin, nextY);
 
-/* ================= TABLE ================= */
+  /* ================= TABLE ================= */
 
-let y = Math.max(95, nextY + 11);
+  let y = Math.max(95, nextY + 11);
 
-doc.setFillColor(230,230,230);
-doc.rect(margin,y,pageWidth-margin*2,10,"F");
+  doc.setFillColor(230, 230, 230);
+  doc.rect(margin, y, pageWidth - margin * 2, 10, "F");
 
-doc.setFont("helvetica","bold");
+  doc.setFont("helvetica", "bold");
 
-doc.text("Deskripsi",margin+5,y+7);
-doc.text("Berat (kg)",margin+90,y+7);
-doc.text("Harga/kg",margin+120,y+7);
-doc.text("Subtotal",pageWidth-margin,y+7,{align:"right"});
+  doc.text("Deskripsi", margin + 5, y + 7);
+  doc.text("Berat (kg)", margin + 90, y + 7);
+  doc.text("Harga/kg", margin + 120, y + 7);
+  doc.text("Subtotal", pageWidth - margin, y + 7, { align: "right" });
 
-y += 10;
+  y += 10;
 
-doc.setFont("helvetica","normal");
+  doc.setFont("helvetica", "normal");
 
-/* TOTAL VARIABLE */
+  /* TOTAL VARIABLE */
 
-let subtotalTotal = 0;
-let insuranceTotal = 0;
-let grandTotal = 0;
+  let subtotalTotal = 0;
+  let insuranceTotal = 0;
+  let grandTotal = 0;
 
-(items || []).forEach(item => {
+  (items || []).forEach((item) => {
+    const berat = Number(shipment.weight || 0);
+    const hargaDasar = roundRupiah(item.price);
 
-const berat = Number(shipment.weight || 0);
-const harga = Number(item.price || 0);
+    /* Khusus PT Oase: tambah PPh 2,5% langsung ke harga/kg */
+    const harga = isPTOase ? roundRupiah((hargaDasar * 1025) / 1000) : hargaDasar;
 
-/* subtotal */
+    /* Subtotal per baris (dibulatkan) */
+    const subtotal = roundRupiah(berat * harga);
 
-const subtotal = berat * harga;
+    /* Asuransi 0,2% (tidak ditambah PPh 2,5%, dibulatkan) */
+    const nominal = Number(item.item_value || 0);
+    const ins = item.insurance ? roundRupiah((nominal * 2) / 1000) : 0;
 
-/* asuransi */
+    /* Akumulasi dari angka yang sudah bulat */
+    subtotalTotal += subtotal;
+    insuranceTotal += ins;
+    grandTotal = subtotalTotal + insuranceTotal;
 
-const nominal = Number(item.item_value || 0);
-const ins = item.insurance ? nominal * 0.002 : 0;
+    /* Render baris tabel */
+    doc.rect(margin, y, pageWidth - margin * 2, 10);
 
-/* akumulasi total */
+    doc.text(item.name || "-", margin + 5, y + 7);
+    doc.text(String(berat), margin + 95, y + 7);
+    doc.text(formatRupiah(harga), margin + 120, y + 7);
+    doc.text(formatRupiah(subtotal), pageWidth - margin, y + 7, { align: "right" });
 
-subtotalTotal += subtotal;
-insuranceTotal += ins;
-grandTotal += subtotal + ins;
+    y += 10;
+  });
 
-/* render table */
+  /* ================= TOTAL ================= */
 
-doc.rect(margin,y,pageWidth-margin*2,10);
+  let totalY = y + 5;
 
-doc.text(item.name || "-",margin+5,y+7);
-doc.text(String(berat),margin+95,y+7);
-doc.text(`Rp ${harga.toLocaleString()}`,margin+120,y+7);
+  doc.setFont("helvetica", "bold");
 
-doc.text(
-`Rp ${subtotal.toLocaleString()}`,
-pageWidth-margin,
-y+7,
-{align:"right"}
-);
+  doc.text("SUB TOTAL", pageWidth - margin - 60, totalY);
+  doc.text(formatRupiah(subtotalTotal), pageWidth - margin, totalY, { align: "right" });
 
-y += 10;
+  totalY += 7;
 
-});
+  doc.text("ASURANSI", pageWidth - margin - 60, totalY);
+  doc.text(formatRupiah(insuranceTotal), pageWidth - margin, totalY, { align: "right" });
 
-/* ================= PPH 2.5% untuk PT Oase ================= */
+  totalY += 7;
 
-const isPTOase = (shipment.customer_name || "").toLowerCase().includes("oase");
-if (isPTOase) {
-  grandTotal = Math.round(grandTotal * 1.025);
-  subtotalTotal = Math.round(subtotalTotal * 1.025);
-}
+  doc.text("TOTAL TAGIHAN", pageWidth - margin - 60, totalY);
+  doc.text(formatRupiah(grandTotal), pageWidth - margin, totalY, { align: "right" });
 
-/* ================= TOTAL ================= */
+  /* ================= TERBILANG ================= */
 
-let totalY = y + 5;
+  let terbilangY = y + 8;
 
-doc.setFont("helvetica","bold");
+  doc.setFont("helvetica", "italic");
+  doc.text("Terbilang:", margin, terbilangY);
 
-doc.text("SUB TOTAL",pageWidth-margin-60,totalY);
-doc.text(`Rp ${subtotalTotal.toLocaleString()}`,pageWidth-margin,totalY,{align:"right"});
+  const totalText = (
+    grandTotal === 0 ? "nol rupiah" : `${terbilang(grandTotal)} rupiah`
+  )
+    .replace(/\s+/g, " ")
+    .trim();
 
-totalY += 7;
+  const lines = doc.splitTextToSize(totalText, 120);
 
-doc.text("ASURANSI",pageWidth-margin-60,totalY);
-doc.text(`Rp ${insuranceTotal.toLocaleString()}`,pageWidth-margin,totalY,{align:"right"});
+  doc.text(lines, margin, terbilangY + 7);
 
-totalY += 7;
+  /* ================= PEMBAYARAN ================= */
 
-doc.text("TOTAL TAGIHAN",pageWidth-margin-60,totalY);
-doc.text(`Rp ${grandTotal.toLocaleString()}`,pageWidth-margin,totalY,{align:"right"});
+  let paymentY = terbilangY + 30;
 
-/* ================= TERBILANG ================= */
+  doc.setFont("helvetica", "bold");
+  doc.text("Pembayaran ditujukan kepada:", margin, paymentY);
 
-let terbilangY = y + 8;
+  doc.setFont("helvetica", "normal");
 
-doc.setFont("helvetica","italic");
-doc.text("Terbilang:",margin,terbilangY);
+  if (isPTOase) {
+    doc.text("Bank", margin, paymentY + 7);
+    doc.text(": BCA", margin + 30, paymentY + 7);
 
-const totalText = (terbilang(grandTotal) + " rupiah").trim();
+    doc.text("A.n", margin, paymentY + 14);
+    doc.text(": Albertus Penti", margin + 30, paymentY + 14);
 
-const lines = doc.splitTextToSize(totalText,120);
+    doc.text("No.Rek", margin, paymentY + 21);
+    doc.text(": 7265258123", margin + 30, paymentY + 21);
+  } else {
+    doc.text("Bank", margin, paymentY + 7);
+    doc.text(": BCA", margin + 30, paymentY + 7);
 
-doc.text(lines,margin,terbilangY+7);
+    doc.text("A.n", margin, paymentY + 14);
+    doc.text(": Maria Goreti Nango", margin + 30, paymentY + 14);
 
-/* ================= PEMBAYARAN ================= */
+    doc.text("No.Rek", margin, paymentY + 21);
+    doc.text(": 3141742343", margin + 30, paymentY + 21);
+  }
 
-let paymentY = terbilangY + 30;
+  /* ================= SIGNATURE ================= */
 
-doc.setFont("helvetica","bold");
-doc.text("Pembayaran ditujukan kepada:",margin,paymentY);
+  const signX = pageWidth - margin - 50;
+  const signY = paymentY + 10;
 
-doc.setFont("helvetica","normal");
+  doc.text("Hormat kami,", signX, signY);
 
-if (isPTOase) {
-  doc.text("Bank",   margin, paymentY+7);
-  doc.text(": BCA",  margin+30, paymentY+7);
+  const ttd = loadImage("ttd.png");
 
-  doc.text("A.n",   margin, paymentY+14);
-  doc.text(": Albertus Penti", margin+30, paymentY+14);
+  if (ttd) {
+    doc.addImage(ttd, "PNG", signX, signY + 5, 40, 20);
+  }
 
-  doc.text("No.Rek",   margin, paymentY+21);
-  doc.text(": 7265258123", margin+30, paymentY+21);
-} else {
-  doc.text("Bank",   margin, paymentY+7);
-  doc.text(": BCA",  margin+30, paymentY+7);
+  const cap = loadImage("cap.png");
 
-  doc.text("A.n",   margin, paymentY+14);
-  doc.text(": Maria Goreti Nango", margin+30, paymentY+14);
+  if (cap) {
+    doc.addImage(cap, "PNG", signX + 10, signY + 5, 30, 30);
+  }
 
-  doc.text("No.Rek",   margin, paymentY+21);
-  doc.text(": 3141742343", margin+30, paymentY+21);
-}
-
-/* ================= SIGNATURE ================= */
-
-const signX = pageWidth - margin - 50;
-const signY = paymentY + 10;
-
-doc.text("Hormat kami,",signX,signY);
-
-const ttd = loadImage("ttd.png");
-
-if(ttd){
-doc.addImage(ttd,"PNG",signX,signY+5,40,20);
-}
-
-const cap = loadImage("cap.png");
-
-if(cap){
-doc.addImage(cap,"PNG",signX+10,signY+5,30,30);
-}
-
-doc.text("Albertus Penti",signX,signY+35);
+  doc.text("Albertus Penti", signX, signY + 35);
 
   /* ================= WATERMARK PAID ================= */
-  // Pastikan warna MERAH (255, 0, 0) dan ukuran 40
   const currentStatus = (invoice.status || "").toString().trim().toLowerCase();
-  
+
   if (currentStatus === "paid") {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(40);
-    doc.setTextColor(255, 0, 0); // Merah
-    doc.text("PAID", 105, 160, { 
-      align: "center", 
-      angle: 45 
+    doc.setTextColor(255, 0, 0);
+    doc.text("PAID", 105, 160, {
+      align: "center",
+      angle: 45,
     });
-    doc.setTextColor(0, 0, 0); // Reset ke hitam
+    doc.setTextColor(0, 0, 0);
   }
 
-/* ================= RETURN ================= */
+  /* ================= RETURN ================= */
 
-return Buffer.from(doc.output("arraybuffer"));
-
+  return Buffer.from(doc.output("arraybuffer"));
 }
