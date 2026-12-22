@@ -39,7 +39,7 @@ export default function Home() {
           }
         });
       },
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     );
 
     elements.forEach((el) => observer.observe(el));
@@ -86,17 +86,32 @@ export default function Home() {
         }}
       >
         {/* ================= NAVBAR ================= */}
-        <nav className={`navbarPremium ${scrolled ? "scrolled" : ""}`}> <div className="logoPremium">Layar Timur Express</div>  <div className={`navLinksPremium ${menuOpen ? "active" : ""}`}>
+        <nav className={`navbarPremium ${scrolled ? "scrolled" : ""}`}>
+          <div className="logoPremium">Layar Timur Express</div>
+
+          <div className={`navLinksPremium ${menuOpen ? "active" : ""}`}>
             <Link href="/" onClick={() => setMenuOpen(false)}>Home</Link>
             <Link href="/tentang" onClick={() => setMenuOpen(false)}>Tentang</Link>
             <Link href="/harga" onClick={() => setMenuOpen(false)}>Harga</Link>
+            <Link href="/cara-order" onClick={() => setMenuOpen(false)}>Cara Order</Link>
             <Link href="/tracking" onClick={() => setMenuOpen(false)}>Tracking</Link>
             <Link href="/testimoni" onClick={() => setMenuOpen(false)}>Testimoni</Link>
             <a href="#kontak" onClick={() => setMenuOpen(false)}>Kontak</a>
           </div>
 
           <div
-            className={`hamburgerPremium ${menuOpen ? "open" : ""}`} onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle Menu" > <span></span> <span></span> <span></span> </div> </nav>  {/* ================= HERO CARD ================= */} <div className={`heroCardPremium ${visible ? "show" : ""}`}>
+            className={`hamburgerPremium ${menuOpen ? "open" : ""}`}
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Toggle Menu"
+          >
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </nav>
+
+        {/* ================= HERO CARD ================= */}
+        <div className={`heroCardPremium ${visible ? "show" : ""}`}>
           <img
             src="/logo.png"
             alt="Logo"
@@ -119,6 +134,10 @@ export default function Home() {
               </button>
             </Link>
           </div>
+
+          <Link href="/cara-order" className="heroCaraOrderLink">
+            🛒 Cara Order Jastip
+          </Link>
         </div>
 
         {/* ================= MARKETPLACE ================= */}
@@ -200,26 +219,44 @@ export default function Home() {
             align-items: center;
           }
 
+          .homeResponsive .navbarPremium {
+            width: 100%;
+            max-width: 100%;
+            left: 0;
+            right: 0;
+            padding: 16px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+          }
+
+          .homeResponsive .logoPremium {
+            white-space: nowrap;
+            flex-shrink: 0;
+          }
+
           /* Hero Card fleksibel */
           .homeResponsive .heroCardPremium {
-            width: min(92%, 600px);
+            width: min(92%, 560px);
             max-width: 100%;
+            margin-top: 100px;
             margin-left: auto;
             margin-right: auto;
           }
 
           .homeResponsive .heroLogo {
-            width: clamp(78px, 22vw, 120px);
+            width: clamp(78px, 22vw, 115px);
             height: auto;
           }
 
           .homeResponsive .heroCardPremium h1 {
-            font-size: clamp(1.45rem, 5.5vw, 2.5rem);
+            font-size: clamp(1.45rem, 5vw, 2.3rem);
             line-height: 1.2;
           }
 
           .homeResponsive .heroCardPremium p {
-            font-size: clamp(0.92rem, 3.6vw, 1.15rem);
+            font-size: clamp(0.92rem, 3.4vw, 1.1rem);
           }
 
           .homeResponsive .heroButtonsPremium {
@@ -230,35 +267,60 @@ export default function Home() {
             width: 100%;
           }
 
-          /* Marketplace */
+          .homeResponsive .heroCaraOrderLink {
+            display: inline-block;
+            margin-top: 14px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            color: #ffffff;
+            font-size: 13.5px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.2s ease, transform 0.2s ease;
+          }
+
+          .homeResponsive .heroCaraOrderLink:hover {
+            background: rgba(255, 255, 255, 0.34);
+            transform: translateY(-1px);
+          }
+
+          /* Marketplace terkunci rapi (tidak membesar) */
           .homeResponsive .marketplaceSection {
             width: 100%;
-            padding-left: 16px;
-            padding-right: 16px;
+            padding: 20px 16px 36px;
           }
 
           .homeResponsive .marketplaceContainer {
             width: 100%;
-            max-width: 720px;
-            margin-left: auto;
-            margin-right: auto;
+            max-width: 620px;
+            margin: 0 auto;
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             justify-content: center;
             align-items: center;
-            gap: 20px;
+            gap: 24px;
           }
 
           .homeResponsive .marketplaceContainer a {
+            width: 115px;
+            height: 115px;
+            flex: 0 0 115px;
             display: flex;
             align-items: center;
             justify-content: center;
+            border-radius: 20px;
+            overflow: hidden;
           }
 
           .homeResponsive .marketplaceContainer img {
-            max-width: 100%;
-            height: auto;
-            object-fit: contain;
+            width: 115px !important;
+            height: 115px !important;
+            max-width: 115px !important;
+            max-height: 115px !important;
+            object-fit: contain !important;
+            display: block;
           }
 
           /* WhatsApp Floating Mascot */
@@ -313,19 +375,12 @@ export default function Home() {
           /* ================= TABLET & HP (<= 768px) ================= */
           @media (max-width: 768px) {
             .homeResponsive .navbarPremium {
-              width: 100%;
-              left: 0;
-              right: 0;
               top: 0;
               padding: 14px 18px;
-              z-index: 1000;
-              justify-content: space-between;
-              align-items: center;
             }
 
             .homeResponsive .logoPremium {
               font-size: clamp(1rem, 4.3vw, 1.2rem);
-              white-space: nowrap;
             }
 
             .homeResponsive .hamburgerPremium {
@@ -361,24 +416,27 @@ export default function Home() {
               width: 92%;
               padding: 28px 20px;
               margin-top: 90px;
-              margin-bottom: 24px;
+              margin-bottom: 16px;
             }
 
             .homeResponsive .marketplaceContainer {
               display: grid;
-              grid-template-columns: repeat(2, minmax(0, 1fr));
-              gap: 14px;
-              max-width: 300px;
+              grid-template-columns: repeat(2, 96px);
+              justify-content: center;
+              gap: 16px;
+              max-width: 240px;
             }
 
             .homeResponsive .marketplaceContainer a {
-              width: 100%;
+              width: 96px;
+              height: 96px;
             }
 
             .homeResponsive .marketplaceContainer img {
-              width: 100%;
-              max-width: 96px;
-              height: auto;
+              width: 96px !important;
+              height: 96px !important;
+              max-width: 96px !important;
+              max-height: 96px !important;
             }
 
             .homeResponsive .waFloating {
@@ -429,12 +487,20 @@ export default function Home() {
             }
 
             .homeResponsive .marketplaceContainer {
-              max-width: 260px;
+              grid-template-columns: repeat(2, 84px);
               gap: 12px;
             }
 
+            .homeResponsive .marketplaceContainer a {
+              width: 84px;
+              height: 84px;
+            }
+
             .homeResponsive .marketplaceContainer img {
-              max-width: 82px;
+              width: 84px !important;
+              height: 84px !important;
+              max-width: 84px !important;
+              max-height: 84px !important;
             }
           }
         `}</style>
